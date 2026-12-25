@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Card
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -18,20 +19,40 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.sampathmeruva.expensetracker.data.ExpenseRow
+import com.sampathmeruva.expensetracker.sms.SmsTracker
 import com.sampathmeruva.expensetracker.util.Dates
 import com.sampathmeruva.expensetracker.util.Money
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val MONTH = DateTimeFormatter.ofPattern("MMMM yyyy")
 internal val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
+
+/** Where an SMS expense came from, such as "Swiggy · HDFC Bank ••1234". */
+internal fun ExpenseRow.source(): String? = sourceText(merchant, bank, last4)
+
+internal fun sourceText(merchant: String?, bank: String?, last4: String?): String? {
+    val account = listOfNotNull(bank, last4?.let { "••$it" }).joinToString(" ").ifEmpty { null }
+    return listOfNotNull(merchant, account).joinToString(" · ").ifEmpty { null }
+}
+
+private fun ExpenseRow.details(): String? =
+    listOfNotNull(source(), note.ifEmpty { null }).joinToString("\n").ifEmpty { null }
 
 @Composable
 fun MonthScreen(
@@ -39,10 +60,28 @@ fun MonthScreen(
     onAdd: () -> Unit,
     onEdit: (ExpenseRow) -> Unit,
     onCategories: () -> Unit,
+    onReview: () -> Unit,
     onAddShortcut: () -> Unit,
 ) {
     val month by model.month.collectAsStateWithLifecycle()
     val expenses by model.expenses.collectAsStateWithLifecycle()
+
+    val context = LocalContext.current
+    val pending = model.pending.collectAsStateWithLifecycle().value.orEmpty()
+    var hasHomeIcon by remember { mutableStateOf(HomeShortcut.isPlaced(context)) }
+    var tracksSms by remember { mutableStateOf(SmsTracker.hasPermission(context)) }
+    LifecycleResumeEffect(Unit) {
+        tracksSms = SmsTracker.hasPermission(context)
+        model.scanInbox()
+        // Launchers can take a moment to report an icon that was just placed.
+        val check = lifecycleScope.launch {
+            repeat(3) {
+                hasHomeIcon = HomeShortcut.isPlaced(context)
+                delay(1_000)
+            }
+        }
+        onPauseOrDispose { check.cancel() }
+    }
 
     Scaffold(
         floatingActionButton = {
@@ -72,8 +111,19 @@ fun MonthScreen(
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(8.dp),
             )
             Row(Modifier.align(Alignment.CenterHorizontally)) {
-                TextButton(onClick = onAddShortcut) { Text("Add home screen icon") }
+                if (!hasHomeIcon) TextButton(onClick = onAddShortcut) { Text("Add home screen icon") }
                 TextButton(onClick = onCategories) { Text("Categories") }
+            }
+            if (!tracksSms) {
+                SmsPermissionCard(onGranted = { tracksSms = true; model.scanInbox() })
+            } else if (pending.isNotEmpty()) {
+                Card(onClick = onReview, modifier = Modifier.fillMaxWidth().padding(16.dp, 8.dp)) {
+                    Column(Modifier.padding(16.dp)) {
+                        val noun = if (pending.size == 1) "expense needs" else "expenses need"
+                        Text("${pending.size} $noun a category", style = MaterialTheme.typography.titleMedium)
+                        Text("${Money.format(pending.sumOf { it.amountPaise })} not in your totals yet. Tap to sort.")
+                    }
+                }
             }
             val list = expenses
             if (list != null && list.isEmpty()) {
@@ -100,7 +150,7 @@ fun MonthScreen(
                                 Text(row.categoryIcon, style = MaterialTheme.typography.titleLarge)
                             },
                             headlineContent = { Text(row.categoryName) },
-                            supportingContent = if (row.note.isEmpty()) null else ({ Text(row.note) }),
+                            supportingContent = row.details()?.let { { Text(it) } },
                             trailingContent = {
                                 Text(
                                     Money.format(row.amountPaise),

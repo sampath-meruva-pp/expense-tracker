@@ -14,3 +14,4 @@ local.properties
 *.xls
 *.xlsx
 *.pdf
+ui.xml

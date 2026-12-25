@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">Expense Tracker</string>
     <string name="add_expense">Add expense</string>
+    <string name="choose_category">Choose a category</string>
 </resources>

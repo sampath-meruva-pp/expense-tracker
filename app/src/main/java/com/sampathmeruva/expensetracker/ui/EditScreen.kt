@@ -60,6 +60,7 @@ fun EditScreen(model: ExpenseViewModel, original: ExpenseRow?, onClose: () -> Un
             )
             AmountField(amount, { amount = it })
             CategoryPicker(categories.orEmpty(), chosen) { categoryId = it }
+            original?.source()?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             OutlinedButton(onClick = { pickingDate = true }) { Text(Dates.toDate(spentAt).format(DAY)) }
             OutlinedTextField(
                 value = note,
@@ -76,7 +77,16 @@ fun EditScreen(model: ExpenseViewModel, original: ExpenseRow?, onClose: () -> Un
                 enabled = paise != null && chosen != null,
                 onClick = {
                     if (paise != null && chosen != null) {
-                        val expense = Expense(original?.id ?: 0, paise, chosen, spentAt, note.trim())
+                        val expense = Expense(
+                            id = original?.id ?: 0,
+                            amountPaise = paise,
+                            categoryId = chosen,
+                            spentAt = spentAt,
+                            note = note.trim(),
+                            merchant = original?.merchant,
+                            bank = original?.bank,
+                            last4 = original?.last4,
+                        )
                         model.save(expense, onSaved = onClose)
                     }
                 },

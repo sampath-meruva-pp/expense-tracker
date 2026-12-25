@@ -32,6 +32,33 @@ data class Expense(
     val categoryId: Long,
     val spentAt: Long,
     val note: String = "",
+    // Filled in only for expenses that came from a bank SMS.
+    val merchant: String? = null,
+    val bank: String? = null,
+    val last4: String? = null,
+)
+
+/** A debit found in an SMS that has no category yet, so it isn't in any total. */
+@Entity(tableName = "pending_expenses")
+data class PendingExpense(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val amountPaise: Long,
+    val spentAt: Long,
+    val merchant: String?,
+    val bank: String?,
+    val last4: String?,
+)
+
+/**
+ * One-way fingerprints of SMS already handled, so none is counted twice, even after its
+ * expense was deleted. The message text is not stored.
+ */
+@Entity(tableName = "seen_sms", indices = [Index("smsHash"), Index("referenceHash")])
+data class SeenSms(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val smsHash: String,
+    val referenceHash: String?,
+    val receivedAt: Long,
 )
 
 data class ExpenseRow(
@@ -40,6 +67,9 @@ data class ExpenseRow(
     val categoryId: Long,
     val spentAt: Long,
     val note: String,
+    val merchant: String?,
+    val bank: String?,
+    val last4: String?,
     val categoryName: String,
     val categoryIcon: String,
 )

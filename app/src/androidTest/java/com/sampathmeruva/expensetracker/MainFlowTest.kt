@@ -3,6 +3,7 @@ package com.sampathmeruva.expensetracker
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -23,12 +24,17 @@ class MainFlowTest {
 
     private fun waitFor(text: String) = rule.waitUntilAtLeastOneExists(hasText(text, substring = true), 10_000)
 
+    private fun shows(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
     @Test
     fun addEditAndDeleteAnExpense() {
         // The test phone has no screen lock, so the app asks instead of prompting.
-        waitFor("Continue without a lock")
-        saveScreenshot("1-lock")
-        rule.onNodeWithText("Continue without a lock").performClick()
+        // Another test may already have opened the app in this process.
+        rule.waitUntil(10_000) { shows("Continue without a lock") || shows("Categories") }
+        if (shows("Continue without a lock")) {
+            saveScreenshot("1-lock")
+            rule.onNodeWithText("Continue without a lock").performClick()
+        }
 
         waitFor("Add expense")
         rule.onNodeWithText("Add expense", substring = true).performClick()
@@ -45,18 +51,18 @@ class MainFlowTest {
         rule.onNodeWithText("Groceries").assertExists()
         saveScreenshot("3-month")
 
-        rule.onNodeWithText("Test note").performClick()
+        rule.onNodeWithText("Test note", substring = true).performClick()
         waitFor("Edit expense")
         rule.onNodeWithTag("amount").performTextReplacement("4321")
         rule.onNodeWithText("Save").performClick()
         waitFor("₹4,321")
 
-        rule.onNodeWithText("Test note").performClick()
+        rule.onNodeWithText("Test note", substring = true).performClick()
         waitFor("Edit expense")
         rule.onNodeWithText("Delete").performClick()
         waitFor("Delete this expense?")
         rule.onAllNodes(hasText("Delete"))[1].performClick()
-        rule.waitUntilDoesNotExist(hasText("Test note"), 10_000)
+        rule.waitUntilDoesNotExist(hasText("Test note", substring = true), 10_000)
 
         waitFor("Categories")
         rule.onNodeWithText("Categories").performClick()
