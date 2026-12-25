@@ -38,6 +38,8 @@ class MainFlowTest {
         saveScreenshot("2-add")
         rule.onNodeWithText("Save").performClick()
 
+        // The note is also visible on the form, so wait for the month screen first.
+        waitFor("Add home screen icon")
         waitFor("Test note")
         rule.onNodeWithText("Groceries").assertExists()
         saveScreenshot("3-month")
