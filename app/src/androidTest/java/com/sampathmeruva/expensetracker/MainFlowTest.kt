@@ -1,0 +1,63 @@
+package com.sampathmeruva.expensetracker
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.sampathmeruva.expensetracker.ui.MainActivity
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class MainFlowTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<MainActivity>()
+
+    private fun waitFor(text: String) = rule.waitUntilAtLeastOneExists(hasText(text, substring = true), 10_000)
+
+    @Test
+    fun addEditAndDeleteAnExpense() {
+        // The test phone has no screen lock, so the app asks instead of prompting.
+        waitFor("Continue without a lock")
+        saveScreenshot("1-lock")
+        rule.onNodeWithText("Continue without a lock").performClick()
+
+        waitFor("Add expense")
+        rule.onNodeWithText("Add expense", substring = true).performClick()
+        waitFor("Groceries")
+        rule.onNodeWithTag("amount").performTextInput("1234.50")
+        rule.onNodeWithText("Groceries", substring = true).performClick()
+        rule.onNodeWithText("Note (optional)").performTextInput("Test note")
+        saveScreenshot("2-add")
+        rule.onNodeWithText("Save").performClick()
+
+        waitFor("Test note")
+        rule.onNodeWithText("Groceries").assertExists()
+        saveScreenshot("3-month")
+
+        rule.onNodeWithText("Test note").performClick()
+        waitFor("Edit expense")
+        rule.onNodeWithTag("amount").performTextReplacement("4321")
+        rule.onNodeWithText("Save").performClick()
+        waitFor("₹4,321")
+
+        rule.onNodeWithText("Test note").performClick()
+        waitFor("Edit expense")
+        rule.onNodeWithText("Delete").performClick()
+        waitFor("Delete this expense?")
+        rule.onAllNodes(hasText("Delete"))[1].performClick()
+        rule.waitUntilDoesNotExist(hasText("Test note"), 10_000)
+
+        waitFor("Categories")
+        rule.onNodeWithText("Categories").performClick()
+        waitFor("Tap to rename")
+        saveScreenshot("4-categories")
+    }
+}
