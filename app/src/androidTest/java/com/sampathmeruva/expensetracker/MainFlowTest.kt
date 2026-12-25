@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -34,7 +35,7 @@ class MainFlowTest {
         waitFor("Groceries")
         rule.onNodeWithTag("amount").performTextInput("1234.50")
         rule.onNodeWithText("Groceries", substring = true).performClick()
-        rule.onNodeWithText("Note (optional)").performTextInput("Test note")
+        rule.onNodeWithText("Note (optional)").performScrollTo().performTextInput("Test note")
         saveScreenshot("2-add")
         rule.onNodeWithText("Save").performClick()
 

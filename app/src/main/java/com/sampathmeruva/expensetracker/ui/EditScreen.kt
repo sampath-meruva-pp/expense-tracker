@@ -49,24 +49,27 @@ fun EditScreen(model: ExpenseViewModel, original: ExpenseRow?, onClose: () -> Un
     val paise = Money.parse(amount)
     val chosen = categoryId
 
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
-        Arrangement.spacedBy(16.dp),
-    ) {
-        Text(
-            if (original == null) "Add expense" else "Edit expense",
-            style = MaterialTheme.typography.headlineSmall,
-        )
-        AmountField(amount, { amount = it })
-        CategoryPicker(categories.orEmpty(), chosen) { categoryId = it }
-        OutlinedButton(onClick = { pickingDate = true }) { Text(Dates.toDate(spentAt).format(DAY)) }
-        OutlinedTextField(
-            value = note,
-            onValueChange = { note = it.take(200) },
-            label = { Text("Note (optional)") },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(Modifier.fillMaxWidth(), Arrangement.End) {
+    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+            Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                if (original == null) "Add expense" else "Edit expense",
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            AmountField(amount, { amount = it })
+            CategoryPicker(categories.orEmpty(), chosen) { categoryId = it }
+            OutlinedButton(onClick = { pickingDate = true }) { Text(Dates.toDate(spentAt).format(DAY)) }
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it.take(200) },
+                label = { Text("Note (optional)") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        // Outside the scrolling part, so Save stays in view above the keyboard.
+        Row(Modifier.fillMaxWidth().padding(16.dp, 8.dp), Arrangement.End) {
             if (original != null) TextButton(onClick = { confirmingDelete = true }) { Text("Delete") }
             TextButton(onClick = onClose) { Text("Cancel") }
             Button(
