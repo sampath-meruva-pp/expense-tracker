@@ -41,7 +41,7 @@ class ReviewFlowTest {
         }
         rule.waitUntil(10_000) {
             rule.onAllNodesWithText("Continue without a lock").fetchSemanticsNodes().isNotEmpty() ||
-                rule.onAllNodesWithText("Categories").fetchSemanticsNodes().isNotEmpty()
+                rule.onAllNodesWithText("Settings").fetchSemanticsNodes().isNotEmpty()
         }
         if (rule.onAllNodesWithText("Continue without a lock").fetchSemanticsNodes().isNotEmpty()) {
             rule.onNodeWithText("Continue without a lock").performClick()

@@ -11,7 +11,12 @@ wait_for_notification() {
     sleep 1
   done
   echo "::error::No notification with: $1"
-  adb logcat -d | grep -iE "ExpenseTracker|AndroidRuntime|$PKG" | tail -40
+  echo "--- inbox (made-up messages only)"
+  adb shell content query --uri content://sms/inbox --projection address:date:body || true
+  echo "--- notifications from the app"
+  adb shell dumpsys notification --noredact | grep -A25 "pkg=$PKG" | grep -E "pkg=|title|text|importance" | head || true
+  echo "--- log"
+  adb logcat -d | grep -E "InboundSms|GsmInbound|SmsReceiver|ExpenseTracker|AndroidRuntime|BroadcastQueue.*$PKG|SMS_RECEIVED" | tail -30 || true
   return 1
 }
 
@@ -21,6 +26,12 @@ for p in READ_SMS RECEIVE_SMS POST_NOTIFICATIONS; do adb shell pm grant $PKG and
 # Android holds back broadcasts until an app has been opened once.
 adb shell am start -W -n $PKG/.ui.MainActivity
 adb shell input keyevent KEYCODE_HOME
+
+# The emulated modem can still be registering just after boot.
+for _ in $(seq 1 60); do
+  if adb shell dumpsys telephony.registry | grep -q "mServiceState={mVoiceRegState=0"; then break; fi
+  sleep 1
+done
 
 send() { adb emu sms pdu "$(python3 "$HERE/sms_pdu.py" "$1" "$2")"; }
 send "HDFCBK" "123456 is the OTP for txn of Rs.999.00 at SWIGGY on card ending 1234."

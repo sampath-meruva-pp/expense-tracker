@@ -30,7 +30,7 @@ class MainFlowTest {
     fun addEditAndDeleteAnExpense() {
         // The test phone has no screen lock, so the app asks instead of prompting.
         // Another test may already have opened the app in this process.
-        rule.waitUntil(10_000) { shows("Continue without a lock") || shows("Categories") }
+        rule.waitUntil(10_000) { shows("Continue without a lock") || shows("Settings") }
         if (shows("Continue without a lock")) {
             saveScreenshot("1-lock")
             rule.onNodeWithText("Continue without a lock").performClick()
@@ -64,9 +64,10 @@ class MainFlowTest {
         rule.onAllNodes(hasText("Delete"))[1].performClick()
         rule.waitUntilDoesNotExist(hasText("Test note", substring = true), 10_000)
 
-        waitFor("Categories")
-        rule.onNodeWithText("Categories").performClick()
+        waitFor("Settings")
+        rule.onNodeWithText("Settings").performClick()
         waitFor("Tap to rename")
-        saveScreenshot("4-categories")
+        rule.onNodeWithText("Add icon").assertExists()
+        saveScreenshot("4-settings")
     }
 }

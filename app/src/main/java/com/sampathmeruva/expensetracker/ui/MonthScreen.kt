@@ -59,7 +59,7 @@ fun MonthScreen(
     model: ExpenseViewModel,
     onAdd: () -> Unit,
     onEdit: (ExpenseRow) -> Unit,
-    onCategories: () -> Unit,
+    onSettings: () -> Unit,
     onReview: () -> Unit,
     onAddShortcut: () -> Unit,
 ) {
@@ -112,7 +112,7 @@ fun MonthScreen(
             )
             Row(Modifier.align(Alignment.CenterHorizontally)) {
                 if (!hasHomeIcon) TextButton(onClick = onAddShortcut) { Text("Add home screen icon") }
-                TextButton(onClick = onCategories) { Text("Categories") }
+                TextButton(onClick = onSettings) { Text("Settings") }
             }
             if (!tracksSms) {
                 SmsPermissionCard(onGranted = { tracksSms = true; model.scanInbox() })

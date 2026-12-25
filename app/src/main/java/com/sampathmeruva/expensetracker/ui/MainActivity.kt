@@ -96,7 +96,7 @@ private fun LockScreen(activity: FragmentActivity) {
     }
 }
 
-private enum class Screen { Month, Edit, Categories, Review }
+private enum class Screen { Month, Edit, Settings, Review }
 
 @Composable
 private fun AppScreens(model: ExpenseViewModel = viewModel()) {
@@ -110,6 +110,12 @@ private fun AppScreens(model: ExpenseViewModel = viewModel()) {
             model.clearError()
         }
     }
+    val addShortcut = {
+        if (!HomeShortcut.request(context)) {
+            val text = "Press and hold the app icon, then drag Add expense to your home screen."
+            Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+        }
+    }
     BackHandler(enabled = screen != Screen.Month) { screen = Screen.Month }
 
     when (screen) {
@@ -117,17 +123,12 @@ private fun AppScreens(model: ExpenseViewModel = viewModel()) {
             model = model,
             onAdd = { model.editing = null; screen = Screen.Edit },
             onEdit = { model.editing = it; screen = Screen.Edit },
-            onCategories = { screen = Screen.Categories },
+            onSettings = { screen = Screen.Settings },
             onReview = { screen = Screen.Review },
-            onAddShortcut = {
-                if (!HomeShortcut.request(context)) {
-                    val text = "Press and hold the app icon, then drag Add expense to your home screen."
-                    Toast.makeText(context, text, Toast.LENGTH_LONG).show()
-                }
-            },
+            onAddShortcut = addShortcut,
         )
         Screen.Edit -> EditScreen(model, model.editing, onClose = { screen = Screen.Month })
         Screen.Review -> ReviewScreen(model, onClose = { screen = Screen.Month })
-        Screen.Categories -> CategoriesScreen(model, onClose = { screen = Screen.Month })
+        Screen.Settings -> SettingsScreen(model, addShortcut, onClose = { screen = Screen.Month })
     }
 }

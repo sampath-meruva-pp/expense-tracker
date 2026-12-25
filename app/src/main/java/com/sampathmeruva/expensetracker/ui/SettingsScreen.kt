@@ -30,7 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sampathmeruva.expensetracker.data.Category
 
 @Composable
-fun CategoriesScreen(model: ExpenseViewModel, onClose: () -> Unit) {
+fun SettingsScreen(model: ExpenseViewModel, onAddShortcut: () -> Unit, onClose: () -> Unit) {
     val categories = model.categories.collectAsStateWithLifecycle().value.orEmpty()
     var editing by remember { mutableStateOf<Category?>(null) }
 
@@ -40,11 +40,22 @@ fun CategoriesScreen(model: ExpenseViewModel, onClose: () -> Unit) {
             Arrangement.SpaceBetween,
             Alignment.CenterVertically,
         ) {
-            Text("Categories", style = MaterialTheme.typography.headlineSmall)
-            Row {
-                TextButton(onClick = onClose) { Text("Back") }
-                Button(onClick = { editing = Category(name = "", icon = "🏷️") }) { Text("New") }
-            }
+            Text("Settings", style = MaterialTheme.typography.headlineSmall)
+            TextButton(onClick = onClose) { Text("Back") }
+        }
+        // Always here, because some launchers misreport whether the icon is still placed.
+        ListItem(
+            headlineContent = { Text("Home screen icon") },
+            supportingContent = { Text("Removed it by accident? Add it again.") },
+            trailingContent = { TextButton(onClick = onAddShortcut) { Text("Add icon") } },
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp, 8.dp),
+            Arrangement.SpaceBetween,
+            Alignment.CenterVertically,
+        ) {
+            Text("Categories", style = MaterialTheme.typography.titleLarge)
+            Button(onClick = { editing = Category(name = "", icon = "🏷️") }) { Text("New") }
         }
         Text(
             "Tap to rename. Switch off the ones you don't use; old expenses keep them.",
