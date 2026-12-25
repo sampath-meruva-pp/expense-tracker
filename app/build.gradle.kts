@@ -3,6 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
+    id("androidx.room")
 }
 
 // Supplied by GitHub secrets (see docs/SIGNING.md). Without them the APK is signed
@@ -56,8 +57,9 @@ kotlin {
     }
 }
 
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
+// The plugin keeps debug and release builds from writing the same schema file at once.
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 dependencies {
