@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sampathmeruva.expensetracker.data.ExpenseRow
 import com.sampathmeruva.expensetracker.security.AppLock
 
 class MainActivity : FragmentActivity() {
@@ -96,12 +97,14 @@ private fun LockScreen(activity: FragmentActivity) {
     }
 }
 
-private enum class Screen { Month, Edit, Settings, Review }
+private enum class Screen { Month, Edit, Settings, Review, Charts, Search }
 
 @Composable
 private fun AppScreens(model: ExpenseViewModel = viewModel()) {
     val context = LocalContext.current
     var screen by rememberSaveable { mutableStateOf(Screen.Month) }
+    // Where the edit screen goes back to.
+    var editedFrom by rememberSaveable { mutableStateOf(Screen.Month) }
     val error by model.error.collectAsStateWithLifecycle()
 
     LaunchedEffect(error) {
@@ -116,19 +119,30 @@ private fun AppScreens(model: ExpenseViewModel = viewModel()) {
             Toast.makeText(context, text, Toast.LENGTH_LONG).show()
         }
     }
-    BackHandler(enabled = screen != Screen.Month) { screen = Screen.Month }
+    val back = { screen = if (screen == Screen.Edit) editedFrom else Screen.Month }
+    val edit = { row: ExpenseRow?, from: Screen ->
+        model.editing = row
+        editedFrom = from
+        screen = Screen.Edit
+    }
+    BackHandler(enabled = screen != Screen.Month) { back() }
+    ImportPasswordDialog(model)
 
     when (screen) {
         Screen.Month -> MonthScreen(
             model = model,
-            onAdd = { model.editing = null; screen = Screen.Edit },
-            onEdit = { model.editing = it; screen = Screen.Edit },
+            onAdd = { edit(null, Screen.Month) },
+            onEdit = { edit(it, Screen.Month) },
+            onCharts = { screen = Screen.Charts },
+            onSearch = { screen = Screen.Search },
             onSettings = { screen = Screen.Settings },
             onReview = { screen = Screen.Review },
             onAddShortcut = addShortcut,
         )
-        Screen.Edit -> EditScreen(model, model.editing, onClose = { screen = Screen.Month })
-        Screen.Review -> ReviewScreen(model, onClose = { screen = Screen.Month })
-        Screen.Settings -> SettingsScreen(model, addShortcut, onClose = { screen = Screen.Month })
+        Screen.Edit -> EditScreen(model, model.editing, onClose = back)
+        Screen.Charts -> ChartsScreen(model, onClose = back)
+        Screen.Search -> SearchScreen(model, onEdit = { edit(it, Screen.Search) }, onClose = back)
+        Screen.Review -> ReviewScreen(model, onClose = back)
+        Screen.Settings -> SettingsScreen(model, addShortcut, onClose = back)
     }
 }

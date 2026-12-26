@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -66,8 +67,9 @@ class MainFlowTest {
 
         waitFor("Settings")
         rule.onNodeWithText("Settings").performClick()
-        waitFor("Tap to rename")
-        rule.onNodeWithText("Add icon").assertExists()
+        waitFor("Add icon")
+        waitFor("Automatic Google backup")
         saveScreenshot("4-settings")
+        rule.onNodeWithTag("settings").performScrollToNode(hasText("Tap to rename", substring = true))
     }
 }

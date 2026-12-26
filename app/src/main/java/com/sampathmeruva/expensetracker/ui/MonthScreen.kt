@@ -40,7 +40,7 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val MONTH = DateTimeFormatter.ofPattern("MMMM yyyy")
+internal val MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy")
 internal val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
 
 /** Where an SMS expense came from, such as "Swiggy · HDFC Bank ••1234". */
@@ -51,14 +51,13 @@ internal fun sourceText(merchant: String?, bank: String?, last4: String?): Strin
     return listOfNotNull(merchant, account).joinToString(" · ").ifEmpty { null }
 }
 
-private fun ExpenseRow.details(): String? =
-    listOfNotNull(source(), note.ifEmpty { null }).joinToString("\n").ifEmpty { null }
-
 @Composable
 fun MonthScreen(
     model: ExpenseViewModel,
     onAdd: () -> Unit,
     onEdit: (ExpenseRow) -> Unit,
+    onCharts: () -> Unit,
+    onSearch: () -> Unit,
     onSettings: () -> Unit,
     onReview: () -> Unit,
     onAddShortcut: () -> Unit,
@@ -66,13 +65,16 @@ fun MonthScreen(
     val month by model.month.collectAsStateWithLifecycle()
     val expenses by model.expenses.collectAsStateWithLifecycle()
 
+    val summaries by model.summaries.collectAsStateWithLifecycle()
+    val fromBackup = summaries.orEmpty().filter { it.month == month }.sumOf { it.amountPaise }
+
     val context = LocalContext.current
     val pending = model.pending.collectAsStateWithLifecycle().value.orEmpty()
     var hasHomeIcon by remember { mutableStateOf(HomeShortcut.isPlaced(context)) }
     var tracksSms by remember { mutableStateOf(SmsTracker.hasPermission(context)) }
     LifecycleResumeEffect(Unit) {
         tracksSms = SmsTracker.hasPermission(context)
-        model.scanInbox()
+        model.refresh()
         // Launchers can take a moment to report an icon that was just placed.
         val check = lifecycleScope.launch {
             repeat(3) {
@@ -106,16 +108,22 @@ fun MonthScreen(
                 ) { Text("▶") }
             }
             Text(
-                expenses?.let { list -> Money.format(list.sumOf { it.amountPaise }) }.orEmpty(),
+                expenses?.let { list -> Money.format(list.sumOf { it.amountPaise } + fromBackup) }.orEmpty(),
                 style = MaterialTheme.typography.displaySmall,
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(8.dp),
             )
             Row(Modifier.align(Alignment.CenterHorizontally)) {
-                if (!hasHomeIcon) TextButton(onClick = onAddShortcut) { Text("Add home screen icon") }
+                TextButton(onClick = onCharts) { Text("Charts") }
+                TextButton(onClick = onSearch) { Text("Search") }
                 TextButton(onClick = onSettings) { Text("Settings") }
             }
+            if (!hasHomeIcon) {
+                TextButton(onClick = onAddShortcut, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text("Add home screen icon")
+                }
+            }
             if (!tracksSms) {
-                SmsPermissionCard(onGranted = { tracksSms = true; model.scanInbox() })
+                SmsPermissionCard(onGranted = { tracksSms = true; model.refresh() })
             } else if (pending.isNotEmpty()) {
                 Card(onClick = onReview, modifier = Modifier.fillMaxWidth().padding(16.dp, 8.dp)) {
                     Column(Modifier.padding(16.dp)) {
@@ -125,8 +133,15 @@ fun MonthScreen(
                     }
                 }
             }
+            if (fromBackup > 0) {
+                ListItem(
+                    headlineContent = { Text("Summary from your backup") },
+                    supportingContent = { Text("Totals only. Open Charts to see the categories.") },
+                    trailingContent = { Text(Money.format(fromBackup), style = MaterialTheme.typography.titleMedium) },
+                )
+            }
             val list = expenses
-            if (list != null && list.isEmpty()) {
+            if (list != null && list.isEmpty() && fromBackup == 0L) {
                 Text(
                     "No expenses this month",
                     modifier = Modifier.align(Alignment.CenterHorizontally).padding(32.dp),
@@ -144,24 +159,24 @@ fun MonthScreen(
                             Text(Money.format(rows.sumOf { it.amountPaise }), style = style)
                         }
                     }
-                    items(rows, key = { it.id }) { row ->
-                        ListItem(
-                            leadingContent = {
-                                Text(row.categoryIcon, style = MaterialTheme.typography.titleLarge)
-                            },
-                            headlineContent = { Text(row.categoryName) },
-                            supportingContent = row.details()?.let { { Text(it) } },
-                            trailingContent = {
-                                Text(
-                                    Money.format(row.amountPaise),
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                            },
-                            modifier = Modifier.clickable { onEdit(row) },
-                        )
-                    }
+                    items(rows, key = { it.id }) { row -> ExpenseItem(row, showDate = false, onClick = { onEdit(row) }) }
                 }
             }
         }
     }
+}
+
+@Composable
+internal fun ExpenseItem(row: ExpenseRow, showDate: Boolean, onClick: () -> Unit) {
+    val date = if (showDate) Dates.toDate(row.spentAt).format(DAY) else null
+    val details = listOfNotNull(date, row.source(), row.note.ifEmpty { null }).joinToString("\n")
+    ListItem(
+        leadingContent = { Text(row.categoryIcon, style = MaterialTheme.typography.titleLarge) },
+        headlineContent = { Text(row.categoryName) },
+        supportingContent = if (details.isEmpty()) null else ({ Text(details) }),
+        trailingContent = {
+            Text(Money.format(row.amountPaise), style = MaterialTheme.typography.titleMedium)
+        },
+        modifier = Modifier.clickable(onClick = onClick),
+    )
 }

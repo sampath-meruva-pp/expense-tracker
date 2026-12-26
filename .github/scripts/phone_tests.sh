@@ -65,5 +65,53 @@ if adb shell dumpsys notification --noredact | grep -F "₹999" >/dev/null; then
   echo "::error::The OTP message was treated as an expense"; exit 1
 fi
 
+# --- Android backup: only the monthly totals may leave, and they must come back.
+FILE=files/backup/monthly_totals.txt
+in_app() { adb shell run-as $PKG "$@"; }
+open_app() {
+  adb shell am start -W -n $PKG/.ui.MainActivity >/dev/null
+  sleep 3
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+  adb pull /sdcard/ui.xml ui.xml >/dev/null
+  local spot
+  spot=$(python3 - <<'PY'
+import re, xml.etree.ElementTree as ET
+for node in ET.parse("ui.xml").iter("node"):
+    if node.get("text", "") == "Continue without a lock":
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+PY
+)
+  if [ -n "$spot" ]; then adb shell input tap $spot; fi
+  sleep 5
+}
+
+adb shell pm clear $PKG
+in_app mkdir -p files/backup
+UPTO=$(($(date -u -d "$(date -u +%Y-%m-01)" +%s) * 1000))
+LAST=$(date -u -d "$(date -u +%Y-%m-01) -1 day" +%Y-%m)
+printf 'expense-tracker-totals 1\nupTo\t%s\nsource\tother-phone\n%s\tFood\tF\t820050\n' "$UPTO" "$LAST" > totals.txt
+adb shell "run-as $PKG sh -c 'cat > $FILE'" < totals.txt
+open_app
+in_app cat $FILE | tee after.txt
+grep -q "820050" after.txt || { echo "::error::Restored totals were lost"; exit 1; }
+if grep -q "other-phone" after.txt; then echo "::error::The app did not take over the restored file"; exit 1; fi
+echo "OK: restored totals imported"
+
+adb shell bmgr enable true
+adb shell settings put secure backup_local_transport_parameters 'is_encrypted=true'
+adb shell bmgr transport com.android.localtransport/.LocalTransport
+adb shell bmgr backupnow $PKG | tee backup.txt
+grep -q "$PKG with result: Success" backup.txt || { echo "::error::Android backup failed"; exit 1; }
+adb uninstall $PKG
+adb install app/build/outputs/apk/debug/app-debug.apk
+if ! in_app ls $FILE >/dev/null 2>&1; then adb shell bmgr restore 1 $PKG; sleep 5; fi
+in_app find . -type f | tee restored.txt
+in_app cat $FILE | grep -q "820050" || { echo "::error::Totals did not come back"; exit 1; }
+if grep -qE "expenses.db|db_key" restored.txt; then echo "::error::Private data was in the backup"; exit 1; fi
+echo "OK: only monthly totals were backed up and restored"
+adb uninstall $PKG
+
 # The bank SMS stays in the emulator's inbox for the inbox scan test.
 ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.fakeSms=true --stacktrace

@@ -15,3 +15,8 @@ local.properties
 *.xlsx
 *.pdf
 ui.xml
+totals.txt
+after.txt
+backup.txt
+restored.txt
+*.expenses

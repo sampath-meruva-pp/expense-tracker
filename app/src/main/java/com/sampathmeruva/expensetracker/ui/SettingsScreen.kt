@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sampathmeruva.expensetracker.data.Category
@@ -43,26 +44,29 @@ fun SettingsScreen(model: ExpenseViewModel, onAddShortcut: () -> Unit, onClose: 
             Text("Settings", style = MaterialTheme.typography.headlineSmall)
             TextButton(onClick = onClose) { Text("Back") }
         }
-        // Always here, because some launchers misreport whether the icon is still placed.
-        ListItem(
-            headlineContent = { Text("Home screen icon") },
-            supportingContent = { Text("Removed it by accident? Add it again.") },
-            trailingContent = { TextButton(onClick = onAddShortcut) { Text("Add icon") } },
-        )
-        Row(
-            Modifier.fillMaxWidth().padding(16.dp, 8.dp),
-            Arrangement.SpaceBetween,
-            Alignment.CenterVertically,
-        ) {
-            Text("Categories", style = MaterialTheme.typography.titleLarge)
-            Button(onClick = { editing = Category(name = "", icon = "🏷️") }) { Text("New") }
-        }
-        Text(
-            "Tap to rename. Switch off the ones you don't use; old expenses keep them.",
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-        LazyColumn {
+        LazyColumn(Modifier.testTag("settings")) {
+            item {
+                // Always here, because some launchers misreport whether the icon is still placed.
+                ListItem(
+                    headlineContent = { Text("Home screen icon") },
+                    supportingContent = { Text("Removed it by accident? Add it again.") },
+                    trailingContent = { TextButton(onClick = onAddShortcut) { Text("Add icon") } },
+                )
+                BackupSettings(model)
+                Row(
+                    Modifier.fillMaxWidth().padding(16.dp, 8.dp),
+                    Arrangement.SpaceBetween,
+                    Alignment.CenterVertically,
+                ) {
+                    Text("Categories", style = MaterialTheme.typography.titleLarge)
+                    Button(onClick = { editing = Category(name = "", icon = "🏷️") }) { Text("New") }
+                }
+                Text(
+                    "Tap to rename. Switch off the ones you don't use; old expenses keep them.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
             items(categories, key = { it.id }) { category ->
                 ListItem(
                     leadingContent = { Text(category.icon, style = MaterialTheme.typography.titleLarge) },

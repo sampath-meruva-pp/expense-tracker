@@ -4,9 +4,12 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import com.sampathmeruva.expensetracker.sms.SmsTracker
@@ -61,5 +64,26 @@ class ReviewFlowTest {
             .filter { it.merchant == "Testmart" }
         assertEquals(3, saved.size)
         assertEquals(setOf("Travel"), saved.map { it.categoryName }.toSet())
+
+        // Other made-up messages may still be waiting, which keeps the review list open.
+        rule.waitForIdle()
+        if (rule.onAllNodesWithText("Back").fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText("Back").performClick()
+
+        waitFor("Charts")
+        rule.onNodeWithText("Charts").performClick()
+        waitFor("By category")
+        waitFor("Travel")
+        saveScreenshot("8-charts")
+        rule.onNodeWithText("Travel", substring = true).performScrollTo().performClick()
+        waitFor("Travel only")
+        rule.onNodeWithText("Back").performClick()
+
+        waitFor("Search")
+        rule.onNodeWithText("Search").performClick()
+        rule.onNodeWithTag("search").performTextInput("testm")
+        waitFor("3 expenses, ₹600")
+        saveScreenshot("9-search")
+        rule.onNodeWithTag("search").performTextReplacement("%")
+        waitFor("Nothing found")
     }
 }

@@ -8,7 +8,10 @@ A private, offline expense tracker for Android 9 and above.
 - Expenses are stored in an AES-256 encrypted database (SQLCipher). The key is made on the
   phone and protected by Android Keystore.
 - The app opens with the phone's fingerprint, face or PIN.
-- Google backup and phone-to-phone transfer are off for all app data.
+- Google backup and phone-to-phone transfer carry one file only: the total per category for each
+  finished month. Never expenses, merchants, banks or SMS. Android skips the cloud backup unless
+  it can be encrypted, and it can be switched off in Settings.
+- Exported totals are locked with your password (PBKDF2, AES-256-GCM).
 - **Never commit real SMS messages, statements or exported data. This repo is public.**
 
 - From a bank SMS the app keeps the amount, merchant, date, bank and last 4 digits, plus a
@@ -22,7 +25,7 @@ They never show saved expenses.
 
 - [x] Phase 1: encrypted database, app lock, categories, manual add, home screen icon
 - [x] Phase 2: bank SMS detection from 1 November 2026, category prompt
-- [ ] Phase 3: dashboard, charts, backup of monthly category totals only
+- [x] Phase 3: charts, search, backup of monthly category totals only
 
 ## Getting the APK
 

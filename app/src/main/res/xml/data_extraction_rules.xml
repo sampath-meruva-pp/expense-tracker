@@ -1,18 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nothing leaves the phone through Google backup or phone-to-phone transfer. -->
+<!-- Only the monthly totals file may leave the phone. Naming one include shuts out everything
+     else: the expense database, its key and all settings. -->
 <data-extraction-rules>
-    <cloud-backup>
-        <exclude domain="root" path="." />
-        <exclude domain="file" path="." />
-        <exclude domain="database" path="." />
-        <exclude domain="sharedpref" path="." />
-        <exclude domain="external" path="." />
+    <!-- No cloud backup at all unless it is encrypted with the phone's screen lock. -->
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="file" path="backup/monthly_totals.txt" />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="root" path="." />
-        <exclude domain="file" path="." />
-        <exclude domain="database" path="." />
-        <exclude domain="sharedpref" path="." />
-        <exclude domain="external" path="." />
+        <include domain="file" path="backup/monthly_totals.txt" />
     </device-transfer>
 </data-extraction-rules>

@@ -24,6 +24,8 @@ object SmsTracker {
     /** Returns the new pending expense, or null if this isn't a debit or was handled before. */
     suspend fun handle(db: ExpenseDatabase, sender: String, body: String, receivedAt: Long): PendingExpense? {
         val debit = BankSmsParser.parse(sender, body) ?: return null
+        // Imported monthly totals already include it.
+        if (db.totals().isCovered(receivedAt)) return null
         val pending = PendingExpense(
             amountPaise = debit.amountPaise,
             spentAt = receivedAt,

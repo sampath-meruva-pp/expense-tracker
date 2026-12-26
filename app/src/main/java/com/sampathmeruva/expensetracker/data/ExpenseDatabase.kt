@@ -26,6 +26,18 @@ interface ExpenseDao {
     )
     fun observeBetween(from: Long, until: Long): Flow<List<ExpenseRow>>
 
+    /** [text] must have its LIKE wildcards escaped with a backslash. */
+    @Query(
+        """SELECT e.id, e.amountPaise, e.categoryId, e.spentAt, e.note, e.merchant, e.bank, e.last4,
+                  c.name AS categoryName, c.icon AS categoryIcon
+           FROM expenses e JOIN categories c ON c.id = e.categoryId
+           WHERE e.merchant LIKE '%' || :text || '%' ESCAPE '\' OR e.note LIKE '%' || :text || '%' ESCAPE '\'
+              OR c.name LIKE '%' || :text || '%' ESCAPE '\' OR e.bank LIKE '%' || :text || '%' ESCAPE '\'
+              OR e.amountPaise = :amountPaise
+           ORDER BY e.spentAt DESC, e.id DESC""",
+    )
+    fun search(text: String, amountPaise: Long): Flow<List<ExpenseRow>>
+
     @Insert
     suspend fun insert(expense: Expense): Long
 
@@ -125,14 +137,15 @@ abstract class PendingDao {
 }
 
 @Database(
-    entities = [Expense::class, Category::class, PendingExpense::class, SeenSms::class],
-    version = 2,
+    entities = [Expense::class, Category::class, PendingExpense::class, SeenSms::class, MonthSummary::class, Setting::class],
+    version = 3,
     exportSchema = true,
 )
 abstract class ExpenseDatabase : RoomDatabase() {
     abstract fun expenses(): ExpenseDao
     abstract fun categories(): CategoryDao
     abstract fun pending(): PendingDao
+    abstract fun totals(): TotalsDao
 
     companion object {
         const val FILE_NAME = "expenses.db"
@@ -149,7 +162,7 @@ abstract class ExpenseDatabase : RoomDatabase() {
             val rawKey = "x'" + key.joinToString("") { "%02x".format(it) } + "'"
             return Room.databaseBuilder(context, ExpenseDatabase::class.java, fileName)
                 .openHelperFactory(SupportOpenHelperFactory(rawKey.toByteArray(Charsets.US_ASCII)))
-                .addMigrations(AddSmsTracking)
+                .addMigrations(AddSmsTracking, AddTotals)
                 .addCallback(SeedCategories)
                 .build()
         }
@@ -179,6 +192,16 @@ abstract class ExpenseDatabase : RoomDatabase() {
             )
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_seen_sms_smsHash` ON `seen_sms` (`smsHash`)")
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_seen_sms_referenceHash` ON `seen_sms` (`referenceHash`)")
+        }
+    }
+
+    private object AddTotals : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `month_summaries` (`month` TEXT NOT NULL, `category` TEXT NOT NULL, " +
+                    "`icon` TEXT NOT NULL, `amountPaise` INTEGER NOT NULL, PRIMARY KEY(`month`, `category`))",
+            )
+            db.execSQL("CREATE TABLE IF NOT EXISTS `settings` (`name` TEXT NOT NULL, `value` TEXT NOT NULL, PRIMARY KEY(`name`))")
         }
     }
 }
