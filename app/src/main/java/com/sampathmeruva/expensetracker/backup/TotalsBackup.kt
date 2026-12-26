@@ -41,7 +41,7 @@ object TotalsBackup {
             if (file.exists()) {
                 try {
                     val restored = TotalsFile.decode(file.readText(), now)
-                    db.totals().import(restored.upTo, restored.totals)
+                    db.totals().addBackup(restored.upTo, restored.totals)
                 } catch (e: BadTotalsFileException) {
                     // Nothing usable was restored, so start fresh.
                 }
@@ -77,7 +77,7 @@ object TotalsBackup {
         val file = TotalsFile.decode(text, System.currentTimeMillis())
         // This phone's own expenses are the originals of that file.
         if (file.source == db.totals().setting(SOURCE)) return@withContext ImportResult.AlreadyHere
-        val kept = db.totals().import(file.upTo, file.totals) ?: return@withContext ImportResult.AlreadyHere
+        val kept = db.totals().addBackup(file.upTo, file.totals) ?: return@withContext ImportResult.AlreadyHere
         ImportResult.Added(file.totals.map { it.month }.toSet().size - kept.size, kept)
     }
 

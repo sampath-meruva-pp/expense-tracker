@@ -102,7 +102,7 @@ class TotalsBackupTest {
     fun aMonthWithItsOwnExpensesIsLeftAlone() = runBlocking {
         val db = phone("new")
         db.expenses().insert(Expense(amountPaise = 700, categoryId = 1, spentAt = at(12, 5)))
-        val kept = db.totals().import(at(12, 20), listOf(MonthTotal(nov, "Food", "🍔", 500), MonthTotal(dec, "Food", "🍔", 700)))
+        val kept = db.totals().addBackup(at(12, 20), listOf(MonthTotal(nov, "Food", "🍔", 500), MonthTotal(dec, "Food", "🍔", 700)))
         assertEquals(setOf(dec), kept)
         assertEquals(listOf(700L, 500L), db.allTotals().map { it.amountPaise })
         assertNull(SmsTracker.handle(db, "AX-HDFCBK-S", sms("SHOP A"), at(11, 9)))
@@ -134,7 +134,7 @@ class TotalsBackupTest {
     @Test
     fun renamingACategoryAlsoRenamesItsBackupTotals() = runBlocking {
         val db = phone("new")
-        db.totals().import(at(12, 1), listOf(MonthTotal(nov, "Food", "🍔", 500)))
+        db.totals().addBackup(at(12, 1), listOf(MonthTotal(nov, "Food", "🍔", 500)))
         val food = db.categories().observeAll().first().first { it.name == "Food" }
         db.totals().saveCategory(food.copy(name = "Meals"))
         assertEquals(listOf(MonthTotal(nov, "Meals", "🍔", 500)), db.allTotals())

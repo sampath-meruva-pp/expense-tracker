@@ -70,7 +70,7 @@ abstract class TotalsDao {
      * already has totals that are at least as new.
      */
     @Transaction
-    open suspend fun import(upTo: Long, totals: List<MonthTotal>): Set<YearMonth>? {
+    open suspend fun addBackup(upTo: Long, totals: List<MonthTotal>): Set<YearMonth>? {
         val before = setting(COVERED_UP_TO)?.toLong() ?: 0
         if (upTo <= before) return null
         val exceptions = exceptions().toMutableMap()
