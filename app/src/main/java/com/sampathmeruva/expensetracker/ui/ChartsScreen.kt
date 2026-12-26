@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,20 +16,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
@@ -35,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sampathmeruva.expensetracker.util.CategoryFilter
 import com.sampathmeruva.expensetracker.util.Money
 import com.sampathmeruva.expensetracker.util.MonthTotal
 import java.time.YearMonth
@@ -45,10 +48,10 @@ private const val MONTHS_SHOWN = 6
 private val SHORT = DateTimeFormatter.ofPattern("MMM")
 
 @Composable
-fun ChartsScreen(model: ExpenseViewModel, onClose: () -> Unit) {
+fun ChartsScreen(model: ExpenseViewModel, onOpenCategory: (String) -> Unit, onClose: () -> Unit) {
     val month by model.month.collectAsStateWithLifecycle()
     val totals by model.totals.collectAsStateWithLifecycle()
-    var category by rememberSaveable { mutableStateOf<String?>(null) }
+    val filter by model.chartFilter.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(
@@ -64,21 +67,25 @@ fun ChartsScreen(model: ExpenseViewModel, onClose: () -> Unit) {
             Modifier.verticalScroll(rememberScrollState()).padding(16.dp, 0.dp, 16.dp, 24.dp),
             Arrangement.spacedBy(16.dp),
         ) {
-            val shown = all.filter { category == null || it.category == category }
-            Headline(month, shown)
-            category?.let {
-                InputChip(selected = true, onClick = { category = null }, label = { Text("$it only  ✕") })
-            }
+            val shown = all.filter { filter.includes(it.category) }
+            Headline(month, shown, filter.label())
+            if (filter.names.isNotEmpty()) FilterBar(filter, onChange = { model.chartFilter.value = it })
             MonthColumns(month, shown, onSelect = { model.month.value = it })
             HorizontalDivider()
             Text("By category", style = MaterialTheme.typography.titleMedium)
-            CategoryBars(all.filter { it.month == month }, category) { category = if (category == it) null else it }
+            Text("Tick categories to compare them above. Tap › to see the expenses.", style = MaterialTheme.typography.bodyMedium)
+            CategoryBars(
+                rows = all.filter { it.month == month },
+                filter = filter,
+                onToggle = { model.chartFilter.value = filter.toggle(it) },
+                onOpen = onOpenCategory,
+            )
         }
     }
 }
 
 @Composable
-private fun Headline(month: YearMonth, totals: List<MonthTotal>) {
+private fun Headline(month: YearMonth, totals: List<MonthTotal>, filterLabel: String?) {
     fun spent(of: YearMonth) = totals.filter { it.month == of }.sumOf { it.amountPaise }
     val now = spent(month)
     val previous = month.minusMonths(1)
@@ -86,6 +93,7 @@ private fun Headline(month: YearMonth, totals: List<MonthTotal>) {
     val previousName = previous.format(DateTimeFormatter.ofPattern("MMMM"))
     Column {
         Text(month.format(MONTH), style = MaterialTheme.typography.titleMedium)
+        filterLabel?.let { Text(it) }
         Text(Money.format(now), style = MaterialTheme.typography.displaySmall)
         Text(
             when {
@@ -97,6 +105,24 @@ private fun Headline(month: YearMonth, totals: List<MonthTotal>) {
                 else -> "${Money.format(before - now)} less than $previousName"
             },
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FilterBar(filter: CategoryFilter, onChange: (CategoryFilter) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+            selected = !filter.except,
+            onClick = { onChange(filter.copy(except = false)) },
+            label = { Text("Only these") },
+        )
+        FilterChip(
+            selected = filter.except,
+            onClick = { onChange(filter.copy(except = true)) },
+            label = { Text("All except these") },
+        )
+        TextButton(onClick = { onChange(CategoryFilter()) }) { Text("Clear") }
     }
 }
 
@@ -157,18 +183,22 @@ private fun MonthColumns(selected: YearMonth, totals: List<MonthTotal>, onSelect
     }
 }
 
-/** Largest first. Tapping one filters the month chart to that category. */
+/** Largest first. A tick adds the category to the filter; the arrow opens its expenses. */
 @Composable
-private fun CategoryBars(rows: List<MonthTotal>, selected: String?, onSelect: (String) -> Unit) {
-    if (rows.isEmpty()) {
-        Text("No expenses this month")
-        return
-    }
+private fun CategoryBars(
+    rows: List<MonthTotal>,
+    filter: CategoryFilter,
+    onToggle: (String) -> Unit,
+    onOpen: (String) -> Unit,
+) {
+    // Ticked categories stay listed in months without any, so they can still be unticked.
+    val missing = filter.names.filter { name -> rows.none { it.category == name } }.sorted()
+    if (rows.isEmpty()) Text("No expenses this month")
     val sum = rows.sumOf { it.amountPaise }
-    val top = rows.maxOf { it.amountPaise }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val top = rows.maxOfOrNull { it.amountPaise } ?: 1
+    Column {
         rows.sortedByDescending { it.amountPaise }.forEach { row ->
-            Column(Modifier.fillMaxWidth().clickable { onSelect(row.category) }.padding(vertical = 8.dp)) {
+            CategoryLine(row.category, row.category in filter.names, onToggle, onOpen) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                     Text("${row.icon} ${row.category}", Modifier.weight(1f))
                     Text("${Money.format(row.amountPaise)} · ${percent(row.amountPaise, sum)}")
@@ -179,11 +209,40 @@ private fun CategoryBars(rows: List<MonthTotal>, selected: String?, onSelect: (S
                         .fillMaxWidth((row.amountPaise.toFloat() / top).coerceAtLeast(0.01f))
                         .height(8.dp)
                         .background(
-                            barColor(selected == null || selected == row.category),
+                            barColor(filter.includes(row.category)),
                             RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp),
                         ),
                 )
             }
+        }
+        missing.forEach { name ->
+            CategoryLine(name, ticked = true, onToggle, onOpen = null) { Text("$name: nothing this month") }
+        }
+    }
+}
+
+@Composable
+private fun CategoryLine(
+    name: String,
+    ticked: Boolean,
+    onToggle: (String) -> Unit,
+    onOpen: ((String) -> Unit)?,
+    content: @Composable () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).toggleable(ticked, role = Role.Checkbox) { onToggle(name) }.padding(vertical = 8.dp),
+            Arrangement.spacedBy(12.dp),
+            Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = ticked, onCheckedChange = null)
+            Column { content() }
+        }
+        if (onOpen != null) {
+            TextButton(
+                onClick = { onOpen(name) },
+                modifier = Modifier.semantics { contentDescription = "See $name expenses" },
+            ) { Text("›", style = MaterialTheme.typography.headlineSmall) }
         }
     }
 }

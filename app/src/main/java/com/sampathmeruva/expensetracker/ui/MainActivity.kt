@@ -97,7 +97,7 @@ private fun LockScreen(activity: FragmentActivity) {
     }
 }
 
-private enum class Screen { Month, Edit, Settings, Review, Charts, Search }
+private enum class Screen { Month, Edit, Settings, Review, Charts, Category, Search }
 
 @Composable
 private fun AppScreens(model: ExpenseViewModel = viewModel()) {
@@ -119,7 +119,13 @@ private fun AppScreens(model: ExpenseViewModel = viewModel()) {
             Toast.makeText(context, text, Toast.LENGTH_LONG).show()
         }
     }
-    val back = { screen = if (screen == Screen.Edit) editedFrom else Screen.Month }
+    val back = {
+        screen = when (screen) {
+            Screen.Edit -> editedFrom
+            Screen.Category -> Screen.Charts
+            else -> Screen.Month
+        }
+    }
     val edit = { row: ExpenseRow?, from: Screen ->
         model.editing = row
         editedFrom = from
@@ -140,7 +146,12 @@ private fun AppScreens(model: ExpenseViewModel = viewModel()) {
             onAddShortcut = addShortcut,
         )
         Screen.Edit -> EditScreen(model, model.editing, onClose = back)
-        Screen.Charts -> ChartsScreen(model, onClose = back)
+        Screen.Charts -> ChartsScreen(
+            model = model,
+            onOpenCategory = { model.openCategory.value = it; screen = Screen.Category },
+            onClose = back,
+        )
+        Screen.Category -> CategoryScreen(model, onEdit = { edit(it, Screen.Category) }, onClose = back)
         Screen.Search -> SearchScreen(model, onEdit = { edit(it, Screen.Search) }, onClose = back)
         Screen.Review -> ReviewScreen(model, onClose = back)
         Screen.Settings -> SettingsScreen(model, addShortcut, onClose = back)

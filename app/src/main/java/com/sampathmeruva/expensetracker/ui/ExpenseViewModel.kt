@@ -19,6 +19,7 @@ import com.sampathmeruva.expensetracker.data.Spend
 import com.sampathmeruva.expensetracker.security.DatabaseKeyLostException
 import com.sampathmeruva.expensetracker.sms.ExpenseNotifier
 import com.sampathmeruva.expensetracker.sms.SmsTracker
+import com.sampathmeruva.expensetracker.util.CategoryFilter
 import com.sampathmeruva.expensetracker.util.Dates
 import com.sampathmeruva.expensetracker.util.Money
 import com.sampathmeruva.expensetracker.util.MonthTotal
@@ -84,6 +85,10 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
     ) { spends, summaries -> (spends.map(Spend::toTotal) + summaries.map(MonthSummary::toTotal)).merged() }
         .flowOn(Dispatchers.Default)
         .asState()
+
+    // Kept here so they survive opening an expense and the app locking.
+    val chartFilter = MutableStateFlow(CategoryFilter())
+    val openCategory = MutableStateFlow("")
 
     val search = MutableStateFlow("")
 

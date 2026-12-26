@@ -4,6 +4,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -75,7 +76,22 @@ class ReviewFlowTest {
         waitFor("Travel")
         saveScreenshot("8-charts")
         rule.onNodeWithText("Travel", substring = true).performScrollTo().performClick()
-        waitFor("Travel only")
+        waitFor("Only these")
+        rule.onNodeWithText("All except these").performClick()
+        waitFor("All except Travel")
+        saveScreenshot("8b-filter")
+        rule.onNodeWithText("Clear").performScrollTo().performClick()
+        rule.waitUntilDoesNotExist(hasText("Only these"), 10_000)
+
+        rule.onNodeWithContentDescription("See Travel expenses").performScrollTo().performClick()
+        waitFor("3 expenses, ₹600")
+        saveScreenshot("8c-category")
+        rule.onAllNodesWithText("Testmart", substring = true)[0].performClick()
+        waitFor("Edit expense")
+        rule.onNodeWithText("Cancel").performClick()
+        waitFor("3 expenses, ₹600")
+        rule.onNodeWithText("Back").performClick()
+        waitFor("By category")
         rule.onNodeWithText("Back").performClick()
 
         waitFor("Search")
